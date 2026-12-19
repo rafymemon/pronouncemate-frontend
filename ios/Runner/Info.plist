@@ -66,5 +66,7 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>PronounceMate needs microphone access to record your pronunciation so it can be analysed and give you feedback.</string>
 </dict>
 </plist>

@@ -1,6 +1,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
    <uses-permission android:name="android.permission.INTERNET" />
-   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+   <!-- Microphone recording is the app's core feature: the `record`
+        plugin cannot obtain this permission at runtime unless it is
+        declared here. Without it, every practice screen fails with
+        "Microphone permission required" and recording never starts. -->
+   <uses-permission android:name="android.permission.RECORD_AUDIO" />
+   <!-- READ_EXTERNAL_STORAGE is deprecated on Android 13+ (API 33), so it
+        is limited to API 32 and below. On API 33+ file picking uses the
+        granular media permissions below. -->
+   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+       android:maxSdkVersion="32" />
+   <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+   <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+   <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <application
         android:label="pronouncemate"
         android:name="${applicationName}"
