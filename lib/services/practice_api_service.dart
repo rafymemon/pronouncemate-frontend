@@ -37,20 +37,38 @@ class PracticeApiService {
     List<MistakeWord> mistakeWords, {
     String mode = 'sentences',
   }) async {
-    var response = await http.post(
-      Uri.parse('$baseUrl/practice/script/'),
-      headers: await _authHeaders(),
-      body: jsonEncode({
-        'mistake_data': mistakeWords.map((w) => w.toJson()).toList(),
-        'mode': mode,
-      }),
-    );
+    try {
+      var response = await http
+          .post(
+            Uri.parse('$baseUrl/practice/script/'),
+            headers: await _authHeaders(),
+            body: jsonEncode({
+              'mistake_data': mistakeWords.map((w) => w.toJson()).toList(),
+              'mode': mode,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
 
-    if (response.statusCode == 401) {
-      return {'success': false, 'error': 'Not authenticated. Please log in again.'};
+      if (response.statusCode == 401) {
+        return {
+          'success': false,
+          'error': 'Not authenticated. Please log in again.'
+        };
+      }
+      if (response.statusCode != 200) {
+        return {
+          'success': false,
+          'error': 'Failed to load practice script (HTTP ${response.statusCode})',
+        };
+      }
+      try {
+        return jsonDecode(response.body);
+      } catch (_) {
+        return {'success': false, 'error': 'Unexpected response from server'};
+      }
+    } catch (e) {
+      return {'success': false, 'error': e.toString()};
     }
-
-    return jsonDecode(response.body);
   }
 
   /// Submit audio for practice session
@@ -79,11 +97,23 @@ class PracticeApiService {
       mistakeWords.map((w) => w.toJson()).toList(),
     );
 
-    var response = await request.send();
+    var response = await request.send().timeout(const Duration(seconds: 90));
     var responseData = await response.stream.bytesToString();
 
     if (response.statusCode == 401) {
       throw Exception('Not authenticated. Please log in again.');
+    }
+    if (response.statusCode != 200 && response.statusCode != 201) {
+      String detail = 'Practice submission failed (HTTP ${response.statusCode})';
+      try {
+        final decoded = jsonDecode(responseData);
+        if (decoded is Map && decoded['error'] != null) {
+          detail = decoded['error'].toString();
+        }
+      } catch (_) {
+        // Non-JSON error body — keep the generic message above.
+      }
+      throw Exception(detail);
     }
 
     return PracticeResult.fromJson(jsonDecode(responseData));

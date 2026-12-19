@@ -70,6 +70,7 @@ class _PracticeSessionScreenState extends State<PracticeSessionScreen> {
       mode: widget.mode,
     );
 
+    if (!mounted) return;
     if (response['success'] == true) {
       setState(() {
         _practiceScript = response['practice_script'];
@@ -161,6 +162,7 @@ class _PracticeSessionScreenState extends State<PracticeSessionScreen> {
     await _ws.close();
 
     if (file == null) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Failed to save recording')),
       );
@@ -182,7 +184,8 @@ class _PracticeSessionScreenState extends State<PracticeSessionScreen> {
       );
 
       final strugglingWords = result.stillStruggling
-          .map((w) => (w['word'] as String).toLowerCase())
+          .map((w) => (w['word']?.toString() ?? '').toLowerCase())
+          .where((w) => w.isNotEmpty)
           .toSet();
 
       for (final w in _liveWords) {
@@ -198,11 +201,13 @@ class _PracticeSessionScreenState extends State<PracticeSessionScreen> {
         }
       }
 
+      if (!mounted) return;
       setState(() {
         _result = result;
         _state = _PracticeState.done;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() => _state = _PracticeState.idle);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error: $e')),

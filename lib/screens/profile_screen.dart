@@ -59,6 +59,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _loadProfile() async {
+    if (!mounted) return;
     setState(() { _loading = true; _errorMsg = null; });
     final data = await ApiService.getProfile();
     if (!mounted) return;
@@ -106,6 +107,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final prev = _profile['first_name'];
     setState(() => _profile['first_name'] = name);
     final res = await ApiService.updateProfile({'first_name': name});
+    if (!mounted) return;
     if (res['error'] != null) {
       setState(() => _profile['first_name'] = prev);
       _showError('Could not update name');
@@ -127,6 +129,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }) async {
     final res = await ApiService.updateProfile({field: value});
     if (res['error'] != null) {
+      if (!mounted) return;
       onRollback();
       _showError(errorMessage);
     }

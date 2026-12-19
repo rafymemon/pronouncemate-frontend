@@ -157,7 +157,7 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                                   SizedBox(width: 10),
                                   Expanded(
                                     child: Text(
-                                      "We'll email you a 6-digit code to verify your address. You can set your proficiency level anytime from your Profile.",
+                                      "We'll email you a 6-digit code to verify your address.",
                                       style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4),
                                     ),
                                   ),

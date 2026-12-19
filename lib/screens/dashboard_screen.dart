@@ -172,7 +172,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       _improvement = Map<String, dynamic>.from(data['improvement'] ?? {});
       _focusWords = List<Map<String, dynamic>>.from(data['focus_words'] ?? []);
       _modeScores = (data['mode_scores'] as Map<String, dynamic>?)?.map(
-            (k, v) => MapEntry(k, (v as num).toDouble()),
+            (k, v) => MapEntry(k, (v as num?)?.toDouble() ?? 0.0),
           ) ??
           {};
       _loading = false;

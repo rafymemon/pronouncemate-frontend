@@ -12,8 +12,10 @@ class FocusApiService {
   static Future<Map<String, String>> _headers() async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('auth_token');
+    // Omit Authorization entirely when logged out: sending the literal
+    // string 'Token null' is a bogus credential.
     return {
-      'Authorization': 'Token $token',
+      if (token != null) 'Authorization': 'Token $token',
       'Content-Type': 'application/json',
     };
   }

@@ -29,8 +29,11 @@ class ApiService {
 
   static Future<Map<String, String>> get authHeaders async {
     final token = await getToken();
+    // Omit Authorization entirely when logged out: sending the literal
+    // string 'Token null' is a bogus credential and triggers the 401 ->
+    // forced-logout path on any unauthenticated call.
     return {
-      'Authorization': 'Token $token',
+      if (token != null) 'Authorization': 'Token $token',
       'Content-Type': 'application/json',
     };
   }
@@ -52,7 +55,7 @@ class ApiService {
       'POST',
       Uri.parse('$baseUrl/analyze/'),
     );
-    request.headers['Authorization'] = 'Token $token';
+    if (token != null) request.headers['Authorization'] = 'Token $token';
     request.fields['script_text'] = scriptText;
 
     if (scriptId != null && scriptId.isNotEmpty) {
@@ -62,10 +65,38 @@ class ApiService {
     request.files.add(
       await http.MultipartFile.fromPath('audio', audioFile.path),
     );
-    final streamedResponse = await request.send();
-    final response = await http.Response.fromStream(streamedResponse);
-    _checkAuth(response);
-    return jsonDecode(response.body);
+    try {
+      // Whisper analysis can take tens of seconds; without a timeout a
+      // stalled connection hangs the "Analyzing" state forever.
+      final streamedResponse =
+          await request.send().timeout(const Duration(seconds: 90));
+      final response = await http.Response.fromStream(streamedResponse);
+      _checkAuth(response);
+      final decoded = _decodeJson(response.body);
+      if (response.statusCode == 200) {
+        if (decoded is Map<String, dynamic>) return decoded;
+        return {'error': 'Unexpected response from server'};
+      }
+      // Surface the backend's own error instead of letting the caller
+      // treat an error body as a 0%-score result.
+      return {
+        'error': (decoded is Map && decoded['error'] != null)
+            ? decoded['error'].toString()
+            : 'Analysis failed (HTTP ${response.statusCode})',
+      };
+    } catch (e) {
+      return {'error': e.toString()};
+    }
+  }
+
+  /// Safely decodes a JSON body; returns null instead of throwing
+  /// FormatException on non-JSON bodies (e.g. Django debug HTML, 502s).
+  static dynamic _decodeJson(String body) {
+    try {
+      return jsonDecode(body);
+    } catch (_) {
+      return null;
+    }
   }
 
   // ── Session history ─────────────────────────────────────
@@ -77,10 +108,20 @@ class ApiService {
       queryParameters: params.isEmpty ? null : params,
     );
 
-    final response = await http.get(uri, headers: await authHeaders);
-    _checkAuth(response);
-    if (response.statusCode == 401) return <dynamic>[];
-    return jsonDecode(response.body);
+    try {
+      final response = await http
+          .get(uri, headers: await authHeaders)
+          .timeout(const Duration(seconds: 10));
+      _checkAuth(response);
+      if (response.statusCode != 200) return <dynamic>[];
+      final decoded = _decodeJson(response.body);
+      // The backend returns a list; an error object is not a session
+      // list, so never hand it to callers that iterate it as one.
+      if (decoded is List) return decoded;
+      return <dynamic>[];
+    } catch (_) {
+      return <dynamic>[];
+    }
   }
 
   static Future<Map<String, dynamic>> getProfile() async {
@@ -221,13 +262,28 @@ class ApiService {
       if (mode != null) 'mode': mode,
     };
 
-    final response = await http.post(
-      Uri.parse('$baseUrl/scripts/upload/'),
-      headers: await authHeaders,
-      body: jsonEncode(body),
-    );
-    _checkAuth(response);
-    return jsonDecode(response.body);
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/scripts/upload/'),
+            headers: await authHeaders,
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 15));
+      _checkAuth(response);
+      final decoded = _decodeJson(response.body);
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        if (decoded is Map<String, dynamic>) return decoded;
+        return {'error': 'Unexpected response from server'};
+      }
+      return {
+        'error': (decoded is Map && decoded['error'] != null)
+            ? decoded['error'].toString()
+            : 'Upload failed (HTTP ${response.statusCode})',
+      };
+    } catch (e) {
+      return {'error': e.toString()};
+    }
   }
 
   static Future<Map<String, dynamic>> uploadScriptFile(
@@ -241,16 +297,30 @@ class ApiService {
       'POST',
       Uri.parse('$baseUrl/scripts/upload/'),
     );
-    request.headers['Authorization'] = 'Token $token';
+    if (token != null) request.headers['Authorization'] = 'Token $token';
     if (title != null) request.fields['title'] = title;
     request.fields['level'] = level;
     if (mode != null) request.fields['mode'] = mode;
     request.files.add(await http.MultipartFile.fromPath('file', file.path));
 
-    final streamed = await request.send();
-    final response = await http.Response.fromStream(streamed);
-    _checkAuth(response);
-    return jsonDecode(response.body);
+    try {
+      final streamed =
+          await request.send().timeout(const Duration(seconds: 30));
+      final response = await http.Response.fromStream(streamed);
+      _checkAuth(response);
+      final decoded = _decodeJson(response.body);
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        if (decoded is Map<String, dynamic>) return decoded;
+        return {'error': 'Unexpected response from server'};
+      }
+      return {
+        'error': (decoded is Map && decoded['error'] != null)
+            ? decoded['error'].toString()
+            : 'Upload failed (HTTP ${response.statusCode})',
+      };
+    } catch (e) {
+      return {'error': e.toString()};
+    }
   }
 
   static Future<Map<String, dynamic>> generateAiScript({
@@ -368,10 +438,13 @@ class ApiService {
       _checkAuth(response);
 
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
+        final data = _decodeJson(response.body);
+        if (data is! List) {
+          return {'words': [], 'error': 'Unexpected response from server'};
+        }
         return {
           'words': List<Map<String, dynamic>>.from(
-            (data as List).map((e) => Map<String, dynamic>.from(e)),
+            data.map((e) => Map<String, dynamic>.from(e)),
           ),
         };
       }

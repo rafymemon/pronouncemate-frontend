@@ -278,6 +278,17 @@ class _ActiveSessionState extends State<ActiveSessionScreen> {
       final result = await ApiService.analyzeAudio(file, widget.scriptText,
           scriptId: widget.scriptId);
 
+      // analyzeAudio() returns {'error': ...} on any HTTP / network /
+      // timeout failure instead of throwing. Without this check the error
+      // body was treated as a result and the user was sent to a 0%
+      // session summary with no explanation.
+      if (result['error'] != null) {
+        if (!mounted) return;
+        setState(() => _state = _SessionState.idle);
+        _snack('Analysis failed: ${result['error']}', error: true);
+        return;
+      }
+
       final stats = (result['stats'] as Map?)?.cast<String, dynamic>() ?? {};
       final wordList = (result['words'] as List?) ?? [];
       final feedback = (result['feedback'] as List?) ?? [];
