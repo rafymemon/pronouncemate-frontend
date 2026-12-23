@@ -1,5 +1,5 @@
 # PronounceMate — Flutter App
-AI-Powered Pronunciation Detection & Improvement System
+AI-Powered Pronunciation Mistake Detection & Improvement System
 FYP 2025 | Mehran University | Batch 22SW | Group 04
 
 ---
